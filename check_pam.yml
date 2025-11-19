@@ -1,0 +1,57 @@
+---
+- name: Проверить, установлен ли Apache и вывести его версию
+  hosts: allservers_minobr
+  gather_facts: no
+  become: yes
+
+  tasks:
+    - name: Определить тип дистрибутива (rpm или deb)
+      shell: |
+        if command -v rpm >/dev/null 2>&1; then echo rpm;
+        elif command -v dpkg >/dev/null 2>&1; then echo deb;
+        else echo unknown;
+        fi
+      register: distro_type
+      changed_when: false
+
+
+    # ===== RPM checking =====
+    - name: Проверить версию httpd (rpm)
+      shell: "rpm -qi httpd | grep Version | awk '{print $3}'"
+      when: distro_type.stdout == "rpm"
+      register: rpm_httpd_ver
+      changed_when: false
+      failed_when: false
+
+    - name: Проверить версию apache2 (rpm)
+      shell: "rpm -qi apache2 | grep Version | awk '{print $3}'"
+      when: distro_type.stdout == "rpm"
+      register: rpm_apache2_ver
+      changed_when: false
+      failed_when: false
+
+
+    # ===== DEB checking =====
+    - name: Проверить версию apache2 (deb)
+      shell: "dpkg -s apache2 | grep '^Version:' | awk '{print $2}'"
+      when: distro_type.stdout == "deb"
+      register: deb_apache2_ver
+      changed_when: false
+      failed_when: false
+
+
+    # ===== OUTPUT ONLY IF INSTALLED =====
+    - name: Apache установлен (RPM, httpd)
+      debug:
+        msg: "Apache (httpd) установлен, версия: {{ rpm_httpd_ver.stdout }}"
+      when: distro_type.stdout == "rpm" and rpm_httpd_ver.stdout != ""
+
+    - name: Apache установлен (RPM, apache2)
+      debug:
+        msg: "Apache (apache2) установлен, версия: {{ rpm_apache2_ver.stdout }}"
+      when: distro_type.stdout == "rpm" and rpm_apache2_ver.stdout != ""
+
+    - name: Apache установлен (DEB)
+      debug:
+        msg: "Apache (apache2) установлен, версия: {{ deb_apache2_ver.stdout }}"
+      when: distro_type.stdout == "deb" and deb_apache2_ver.stdout != ""
